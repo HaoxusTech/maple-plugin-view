@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Maple illustration</title>
+<style>
+  body { margin: 0; font: 16px system-ui; color: #bdd3df; }
+  canvas { display: block; width: 100%; height: 100vh; }
+  canvas:focus-visible { outline: 2px solid #55e9cf; outline-offset: -2px; }
+</style>
+<canvas tabindex="0" aria-label="Interactive illustration"></canvas>
+<script>
+// The host serves this exact bootstrap with a script hash, an opaque origin
+// and no network. Only the worker parses generated source, never this frame.
+const canvas = document.querySelector("canvas");
+let worker, deadline, raf, probe, channel;
+function stop() {
+  cancelAnimationFrame(raf);
+  clearTimeout(deadline);
+  clearInterval(probe);
+  channel?.port1.close();
+  worker?.terminate();
+  worker = null;
+}
+function failed() {
+  stop();
+  parent.postMessage("failed", "*");
+  document.body.textContent = "The illustration couldn’t open. See the summary below.";
+}
+addEventListener("pagehide", stop);
+window.onmessage = e => {
+  if (e.source !== parent || typeof e.data?.program !== "string") return;
+  window.onmessage = null;
+  try {
+    // The parent checks liveness independently of frame messages. Each
+    // ping needs a fresh trip through the worker event loop, even when idle.
+    function bootstrap() {
+      Object.defineProperty(self, "Worker", {value: undefined});
+      let ctx, values;
+      const state = {};
+      self.onmessage = event => {
+        const port = event.ports[0];
+        self.onmessage = null;
+        const send = port.postMessage.bind(port);
+        port.onmessage = ({data: d}) => {
+          if (d.ping) return send(d.ping);
+          if (d.canvas) {
+            ctx = d.canvas.getContext("2d");
+            values = d.values;
+          }
+          const w = Math.round(d.w * d.scale), h = Math.round(d.h * d.scale);
+          if (ctx.canvas.width !== w) ctx.canvas.width = w;
+          if (ctx.canvas.height !== h) ctx.canvas.height = h;
+          ctx.reset();
+          ctx.scale(d.scale, d.scale);
+          const more = draw(ctx, d.w, d.h, d.t, d.pointer, state, d.keys, values);
+          send(more === true ? "animate" : "ready");
+        };
+      };
+    }
+    const code = [
+      '"use strict"; (', bootstrap.toString(), ')();\n',
+      'function draw(ctx,width,height,time,pointer,state,keys,data){\n',
+      e.data.program, '\n}'
+    ];
+    const url = URL.createObjectURL(new Blob(code, {type: "text/javascript"}));
+    worker = new Worker(url);
+    URL.revokeObjectURL(url);
+    worker.onerror = failed;
+    channel = new MessageChannel();
+    worker.postMessage(null, [channel.port2]);
+    let pending = null;
+    probe = setInterval(() => {
+      if (pending) return failed();
+      pending = crypto.randomUUID();
+      channel.port1.postMessage({ping: pending});
+    }, 2000);
+    // One frame in flight. Static scenes redraw only for input and resize.
+    let dirty = false;
+    function request() {
+      if (deadline) dirty = true;
+      else if (worker && !raf) raf = requestAnimationFrame(tick);
+    }
+    for (const type of ["resize", "pointermove", "pointerdown", "lostpointercapture",
+                        "keydown", "keyup", "blur"]) window.addEventListener(type, request);
+    const pointer = { x: 0, y: 0, down: false };
+    let keys = {};
+    canvas.onpointermove = event => { pointer.x = event.offsetX; pointer.y = event.offsetY; };
+    canvas.onpointerdown = event => {
+      canvas.onpointermove(event);
+      canvas.setPointerCapture(event.pointerId);
+      pointer.down = true;
+    };
+    canvas.onlostpointercapture = () => { pointer.down = false; };
+    canvas.onkeydown = event => { keys[event.key] = true; };
+    canvas.onkeyup = event => { delete keys[event.key]; };
+    window.onblur = canvas.onblur = () => { keys = {}; pointer.down = false; request(); };
+    const still = matchMedia("(prefers-reduced-motion: reduce)");
+    still.addEventListener("change", request);
+    const start = performance.now();
+    let surface = canvas.transferControlToOffscreen();
+    function tick(now) {
+      raf = 0;
+      if (!worker) return;
+      const t = still.matches ? 0 : (now - start) / 1000;
+      channel.port1.postMessage({canvas: surface, values: surface ? e.data.data : undefined, w: innerWidth, h: innerHeight, scale: Math.min(devicePixelRatio, 2), t, pointer, keys}, surface ? [surface] : []);
+      surface = null;
+      deadline = setTimeout(failed, 2000);
+    }
+    channel.port1.onmessage = event => {
+      if (pending && event.data === pending) {
+        pending = null;
+        return;
+      }
+      if (!worker || !deadline || !["ready", "animate"].includes(event.data)) return;
+      clearTimeout(deadline);
+      deadline = null;
+      if (!canvas.dataset.ready) {
+        canvas.dataset.ready = "true";
+        parent.postMessage("drawn", "*");
+      }
+      if (dirty || (event.data === "animate" && !still.matches)) request();
+      dirty = false;
+    };
+    tick(start);
+  } catch { failed(); }
+};
+</script>
+</html>
