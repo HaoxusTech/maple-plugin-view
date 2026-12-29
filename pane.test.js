@@ -78,6 +78,10 @@ test("auto-open once, show proportions, replace with signed bars and clear on di
   assert.equal(nodes.progress.hidden, true);
   assert.equal(nodes.chart.children[0], figure);
   updating(true);
+  draw(Array.from({ length: 14 }, (_, i) => [String(i), i + 1]));
+  assert.equal(nodes.chart.children.length, 2);
+  assert.equal(nodes.chart.children[1].children.length, 14);
+  updating(true);
   draw([["Monday", -5], ["Tuesday", 20]]);
   assert.equal(nodes.progress.hidden, true);
   assert.equal(nodes.chart.children.length, 1);

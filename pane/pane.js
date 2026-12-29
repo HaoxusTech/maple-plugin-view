@@ -62,6 +62,7 @@ function end(title) {
 }
 
 const colors = ["#4553d4", "#089584", "#f1a33b", "#965bd5", "#dc5664", "#367fb6"];
+const colorAt = i => colors[i] ?? `hsl(${(i * 137.508) % 360} 65% 53%)`;
 function allocation(report, total, format) {
   const figure = node("div", null, "allocation");
   const ring = node("div", null, "ring");
@@ -72,7 +73,7 @@ function allocation(report, total, format) {
   const stops = report.rows.map(([, value], i) => {
     const start = edge;
     edge += (value / total) * 100;
-    return colors[i] + " " + start + "% " + edge + "%";
+    return colorAt(i) + " " + start + "% " + edge + "%";
   });
   ring.style.background = "conic-gradient(" + stops.join(",") + ")";
   figure.append(ring, label);
@@ -365,7 +366,7 @@ function draw({ report }) {
   });
   const total = report.rows.reduce((sum, [, v]) => sum + v, 0);
   const donut = report.type === "donut" && !diverging && total > 0 &&
-    report.rows.length >= 2 && report.rows.length <= colors.length;
+    report.rows.length >= 2;
   const list = node("ul", null, donut ? "legend" : "");
   const suffix = money ? "" : report.unit === "%" ? "%" : " " + report.unit;
   const percent = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 2 });
@@ -384,7 +385,7 @@ function draw({ report }) {
     );
     if (donut) {
       const marker = node("i");
-      marker.style.background = colors[list.children.length];
+      marker.style.background = colorAt(list.children.length);
       const share = value / total;
       const text = share > 0 && share < 0.00005 ? "<0.01%" : percent.format(share);
       line.prepend(marker);

@@ -11,9 +11,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from maple_report import report
 
 
-def safe(value, *, limit=120):
+def safe(value):
     value = str(value)
-    if not value or len(value) > limit or any(c in value for c in "<>|`") or not value.isprintable():
+    if not value.strip() or any(c in value for c in "<>|`") or not value.isprintable():
         raise ValueError("Invalid chart label")
     return value
 
@@ -34,7 +34,7 @@ def chart(title, source, unit, rows, notes=(), kind="bar"):
     if not rows or len(rows) > 200 or len(set(k for k, _ in rows)) != len(rows):
         raise ValueError("Invalid series")
     peak = max(abs(v) for _, v in rows) or Decimal(1)
-    lines = [safe(title, limit=160) + " · " + safe(unit)]
+    lines = [safe(title) + " · " + safe(unit)]
     for key, value in rows:
         width = max(1, round(10 * abs(value) / peak)) if value else 0
         lines.append(f"{key}  {'▰' * width}  {show(value)}")
@@ -55,7 +55,7 @@ def trend(args):
             raise ValueError("Expected increasing observation dates")
         points.append((day, decimal(row["value"])))
         previous = day
-    title = safe(args["title"], limit=160)
+    title = safe(args["title"])
     source, unit = safe(args["source"]), safe(args["unit"])
     lines = [f"{title} ({unit})", f"{previous}  {show(points[-1][1])}",
              f"From {points[0][0]} · Low {show(min(v for _, v in points))} · High {show(max(v for _, v in points))}"]
@@ -313,8 +313,6 @@ def main(args):
 
         if private_holdings()[0] != data["holdings_revision"]:
             return {"text": "The holdings changed. The chart needs a new valuation."}
-    if len(response["text"]) > 1024:
-        raise ValueError("Use a smaller chart")
     return response
 
 

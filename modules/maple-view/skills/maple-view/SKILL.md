@@ -78,14 +78,15 @@ script or depend on the DOM, network or secrets. Supply a complete replacement
 when the question changes. Keep implementation details out of the reply.
 
 Pipe the complete JSON request to `python3 -I /opt/maple/maple/board_data.py`
-in the sandbox. Give the script a function body, without a wrapper, up to
-12,000 characters. Keep title and summary within 160 characters each and
-source within 120. Use separate JSON data for facts and labels. For example,
+in the sandbox. Supply a function body without a wrapper. Choose the wording
+and layout that make the point clear. Prefer concise captions. Publish the
+first working drawing without a style review or another generation pass.
+Use separate JSON data for facts and labels. For example,
 a drawing can use `ctx.fillText(data.caption, 12, 28)`. Return the short
 `{"subject":"canvas","prepared":"…"}` receipt unchanged to Maple along
 with the takeaway. Only Maple publishes via view_render. Never tell the
 person a prepared drawing is already visible.
-On rejection correct the indicated field and retry. Keep an independently
+If preparation or rendering fails, correct the cause and retry. Keep an independently
 useful text summary when rendering is unavailable.
 
 For a single series in view_render use subject custom, chart_type trend,

@@ -1,5 +1,5 @@
 import { z } from "zod";
-const label = z.string().trim().min(1).max(160),
+const label = z.string().trim().min(1),
   num = z.number().min(-1e14).max(1e14);
 const base = {
   id: z.string().regex(/^[a-zA-Z0-9_-]{1,40}$/),
@@ -21,7 +21,7 @@ const panel = z.strictObject({
   ...base,
   ...pos,
   type: z.enum(["line", "bar", "pie", "flow"]),
-  unit: z.string().max(20),
+  unit: z.string(),
   width: z.number().min(20).max(100),
   height: z.number().min(20).max(100),
   items: z.array(item).min(1).max(200),

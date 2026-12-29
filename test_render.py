@@ -5,13 +5,21 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).parent / "modules/maple-view/skills/maple-view"))
-from render import render
+from render import main, render
 
 
 class MoveDates(unittest.TestCase):
-    def test_chart_title_matches_host_without_relaxing_other_labels(self):
+    def test_full_report_survives_a_long_chat_fallback(self):
+        title = "Weekly totals " * 90
+        result = main(dict(subject="custom", title=title, unit="USD",
+                           rows=[dict(label="Room", value=40)]))
+        self.assertGreater(len(result["text"]), 1024)
+        self.assertEqual(result["report"]["title"], title)
+
+
+    def test_long_chart_text_preserved_without_allowing_mentions(self):
         for kind in ("bar", "trend", "comparison"):
-            args = dict(subject="custom", unit="%", source="Closing prices", title="T" * 160,
+            args = dict(subject="custom", unit="%", source="Closing prices", title="T" * 240,
                         rows=[dict(label="Apple", value=10), dict(label="AMD", value=25)])
             if kind == "trend":
                 args.update(chart_type=kind, rows=[dict(label=f"2026-01-0{i}", value=i) for i in range(1, 4)])
@@ -20,11 +28,10 @@ class MoveDates(unittest.TestCase):
                                    for i, (a, b) in enumerate([(0, 0), (5, 9), (10, 25)])]
             with self.subTest(kind=kind):
                 self.assertEqual(render(None, args)["report"]["title"], args["title"])
-                for title in ("T" * 161, "<@someone>"):
-                    with self.assertRaises(ValueError):
-                        render(None, dict(args, title=title))
+                if kind != "comparison":
+                    self.assertEqual(render(None, dict(args, unit="x" * 180))["report"]["unit"], "x" * 180)
                 with self.assertRaises(ValueError):
-                    render(None, dict(args, unit="x" * 121))
+                    render(None, dict(args, title="<@someone>"))
 
     def test_plain_ampersands_in_fund_names(self):
         args = dict(subject="custom", chart_type="bar", title="Gains", unit="%",
