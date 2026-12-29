@@ -7,6 +7,24 @@ Maple deployments use a pinned version of the plugin.
 Maple-View is licensed under the [Apache License 2.0](LICENSE).
 The license covers the plugin independently of Maple Core.
 
+## Package layout
+
+The repository follows the Maple plugin template. The
+[local Codex marketplace](.agents/plugins/marketplace.json) points to the
+[package](modules/maple-view/.codex-plugin/plugin.json) with its chart skill.
+The standalone app, browser dependencies and test fixtures stay outside
+that package.
+
+To check a release from a Linux Maple checkout with plugin inspection support,
+set `plugin` to the absolute path of this repository and run
+
+```sh
+python3 -m scripts.plugin_catalog --inspect "$plugin" --revision "$(git -C "$plugin" rev-parse HEAD)"
+```
+
+Expect the `maple-view` catalog entry. Discovery does not activate a Slack
+pane or grant access to a worker model.
+
 The [manifest](manifest.json) selects the drawing worker through
 `worker_model`. It defaults to `gpt-6.1-terra`. Choose an alias registered
 in the deployment gateway and refresh the host pin and catalog together.
