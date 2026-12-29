@@ -36,14 +36,13 @@ to serialize label/value pairs without silently rounding decimal strings.
 ## Design each view for this question
 
 1. **Lead with the insight.** Make the main takeaway visually dominant.
-2. **Show more, write less.** Use at most three visible text rows per
-   meaningful visualization. Remove repetition before adding graphics.
+2. **Show more, write less.** Aim for about three text rows per
+   visualization. Use more when they make the answer clearer.
 3. **Use space deliberately.** Avoid wasted space and decoration.
 4. **Integrate labels.** Place values beside the marks they explain.
 
-Count the title, labels, numbers and wrapped lines at phone and desktop
-widths. Aligned labels share a row. One chart counts once regardless of
-its marks. Decoration and number cards count zero.
+Check readability at phone and desktop widths. Keep useful labels,
+units and context. Never shrink text or add filler to meet a row count.
 
 ### Slack rendering
 
