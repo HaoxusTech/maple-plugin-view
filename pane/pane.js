@@ -47,6 +47,7 @@ function end(title) {
     socket.close(1000);
     socket = null;
   }
+  discard();
   panel.replaceChildren();
   panel.hidden = true;
   progress.hidden = true;
@@ -61,6 +62,7 @@ function end(title) {
 }
 
 const colors = ["#4553d4", "#089584", "#f1a33b", "#965bd5", "#dc5664", "#367fb6"];
+const colorAt = i => colors[i] ?? `hsl(${(i * 137.508) % 360} 65% 53%)`;
 function allocation(report, total, format) {
   const figure = node("div", null, "allocation");
   const ring = node("div", null, "ring");
@@ -71,7 +73,7 @@ function allocation(report, total, format) {
   const stops = report.rows.map(([, value], i) => {
     const start = edge;
     edge += (value / total) * 100;
-    return colors[i] + " " + start + "% " + edge + "%";
+    return colorAt(i) + " " + start + "% " + edge + "%";
   });
   ring.style.background = "conic-gradient(" + stops.join(",") + ")";
   figure.append(ring, label);
@@ -263,37 +265,90 @@ function historyChart({ title, source, rows, history, reference, unit }) {
   panel.hidden = details.hidden = false;
 }
 
-// Only the current isolated frame can switch its caption to the details panel.
-window.addEventListener("message", (event) => {
-  const frame = panel.querySelector("iframe");
-  if (!frame || event.source !== frame.contentWindow) return;
-  if (event.data === "drawn" || event.data === "failed") {
-    frame.dataset.state = event.data;
+// Keep the working frame connected. Moving a loaded iframe resets its document.
+let candidate, active, status = "", failure = "", pending = false;
+function indicator() {
+  progress.hidden = !(pending || status || candidate || failure);
+  progress.className = failure && !pending && !status && !candidate ? "error" : "";
+  progress.textContent = status || (pending || candidate ? "" : failure);
+}
+function discard() {
+  if (!candidate) return;
+  clearTimeout(candidate.timer);
+  candidate.frame.remove();
+  candidate = null;
+}
+function rejected() {
+  const {report, retries} = candidate;
+  discard();
+  if (retries) return illustration(report, 0);
+  if (active) {
+    failure = "The update didn’t load. Showing the previous chart.";
+  } else {
+    panel.replaceChildren(node("h1", report.title), node("p", report.summary, "summary"));
+    context.replaceChildren(node("strong", report.summary), node("p", report.source));
+    panel.setAttribute("aria-label", report.title);
+    failure = "The chart didn’t load.";
   }
+  indicator();
+}
+window.addEventListener("message", event => {
+  if (active?.frame && event.source === active.frame.contentWindow && event.data === "failed") {
+    const {report, retries} = active;
+    active.frame.remove();
+    active = null;
+    if (!candidate && retries) illustration(report, 0);
+    else if (!candidate) {
+      failure = "The chart didn’t load.";
+      indicator();
+    }
+    return;
+  }
+  if (!candidate || event.source !== candidate.frame.contentWindow) return;
+  if (event.data === "failed") return rejected();
+  if (event.data !== "drawn") return;
+  const {frame, report, timer, retries} = candidate;
+  clearTimeout(timer);
+  candidate = null;
+  for (const child of Array.from(panel.children)) if (child !== frame) child.remove();
+  frame.className = "";
+  frame.inert = false;
+  frame.dataset.state = "drawn";
+  const heading = node("div", null, "heading");
+  heading.append(node("h1", report.title));
+  panel.prepend(heading);
+  panel.append(node("p", report.summary, "summary"));
+  panel.setAttribute("aria-label", report.title);
+  context.replaceChildren(node("strong", report.summary), node("p", report.source));
+  details.hidden = false;
+  active = {frame, report, retries};
+  indicator();
 });
 
-function illustration({ title, summary, program, source, data = {} }) {
-  const stage = node("iframe");
-  stage.title = title;
-  stage.setAttribute("sandbox", "allow-scripts");
-  stage.referrerPolicy = "no-referrer";
-  stage.src = "/view-assets/stage.html";
-  stage.onload = () => {
-    stage.onload = null;
-    // Opaque origin. Only pass the drawing and its explicit data to the isolated frame.
-    stage.contentWindow?.postMessage({ program, data }, "*");
+function illustration(report, retries = 1) {
+  const frame = node("iframe", null, "preparing");
+  frame.title = report.title;
+  frame.inert = true;
+  frame.setAttribute("sandbox", "allow-scripts");
+  frame.referrerPolicy = "no-referrer";
+  frame.src = "/view-assets/stage.html";
+  frame.onload = () => {
+    frame.onload = null;
+    if (candidate?.frame === frame)
+      frame.contentWindow.postMessage({program:report.program, data:report.data ?? {}}, "*");
   };
-  const heading = node("div", null, "heading");
-  heading.append(node("h1", title));
-  panel.replaceChildren(heading, stage, node("p", summary, "summary"));
-  panel.setAttribute("aria-label", title);
-  context.replaceChildren(node("strong", summary), node("p", source));
+  candidate = {frame, report, retries, timer:setTimeout(rejected, 10000)};
   el("gate").hidden = true;
-  details.hidden = panel.hidden = false;
+  panel.hidden = false;
+  panel.append(frame);
+  indicator();
 }
 
 function draw({ report }) {
+  discard();
+  failure = "";
   if (report.type === "canvas") return illustration(report);
+  active = true;
   if (report.type === "comparison" || report.type === "trend") return historyChart(report);
   const diverging = report.rows.some(([, n]) => n < 0);
   const max = Math.max(...report.rows.map(([, n]) => Math.abs(n))) || 1;
@@ -311,7 +366,7 @@ function draw({ report }) {
   });
   const total = report.rows.reduce((sum, [, v]) => sum + v, 0);
   const donut = report.type === "donut" && !diverging && total > 0 &&
-    report.rows.length >= 2 && report.rows.length <= colors.length;
+    report.rows.length >= 2;
   const list = node("ul", null, donut ? "legend" : "");
   const suffix = money ? "" : report.unit === "%" ? "%" : " " + report.unit;
   const percent = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 2 });
@@ -330,7 +385,7 @@ function draw({ report }) {
     );
     if (donut) {
       const marker = node("i");
-      marker.style.background = colors[list.children.length];
+      marker.style.background = colorAt(list.children.length);
       const share = value / total;
       const text = share > 0 && share < 0.00005 ? "<0.01%" : percent.format(share);
       line.prepend(marker);
@@ -374,7 +429,9 @@ function connect() {
     if (update.resume) grant = update.resume;
     attempts = 0;
     if (update.report) draw(update);
-    progress.hidden = !update.updating;
+    pending = !!update.updating;
+    status = pending ? update.label || "" : "";
+    indicator();
   };
   stream.onclose = ({ code } = {}) => {
     socket = null;
@@ -383,7 +440,8 @@ function connect() {
       return;
     }
     // Keep the last confirmed chart visible while transport recovers.
-    progress.hidden = false;
+    status = "Reconnecting…";
+    indicator();
     retry = setTimeout(connect, Math.min(500 * 2 ** attempts++, 8000));
   };
 }

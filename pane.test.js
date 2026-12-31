@@ -5,9 +5,11 @@ import { readFileSync } from "node:fs";
 
 const source = readFileSync(new URL("pane/pane.js", import.meta.url), "utf8");
 function preview(hash) {
-  const nodes = {};
+  const nodes = {}, listeners = {};
   class Element {
     children = [];
+    dataset = {};
+    remove() { nodes.chart.children = nodes.chart.children.filter(el => el !== this); }
     style = {};
     setAttribute(key, value) { this[key] = value; }
     removeAttribute(key) { delete this[key]; }
@@ -30,13 +32,13 @@ function preview(hash) {
       createElementNS: () => new Element(),
       createElement: () => new Element(),
     },
-    window: { top: {}, addEventListener() {} },
+    window: { top: {}, addEventListener(name, f) { listeners[name] = f; } },
     history: { replaceState() { location.hash = ""; } },
     location, WebSocket,
     setTimeout(callback) { timer = callback; return 1; },
     clearTimeout() { timer = null; },
   });
-  return { nodes, sent, get channel() { return channel; }, location, retry: () => timer() };
+  return { nodes, sent, listeners, get channel() { return channel; }, location, retry: () => timer() };
 }
 
 test("the public card cannot connect", () => {
@@ -67,11 +69,18 @@ test("auto-open once, show proportions, replace with signed bars and clear on di
   assert.equal(nodes.progress.hidden, true);
   const updating = (value) => channel.onmessage({ data: JSON.stringify({ updating: value }) });
   updating(true);
+  assert.equal(nodes.progress.textContent, "");
+  channel.onmessage({ data: JSON.stringify({ updating:true, label:"Adding July turnout" }) });
+  assert.equal(nodes.progress.textContent, "Adding July turnout");
   assert.equal(nodes.progress.hidden, false);
   assert.equal(nodes.chart.children[0], figure);
   updating(false);
   assert.equal(nodes.progress.hidden, true);
   assert.equal(nodes.chart.children[0], figure);
+  updating(true);
+  draw(Array.from({ length: 14 }, (_, i) => [String(i), i + 1]));
+  assert.equal(nodes.chart.children.length, 2);
+  assert.equal(nodes.chart.children[1].children.length, 14);
   updating(true);
   draw([["Monday", -5], ["Tuesday", 20]]);
   assert.equal(nodes.progress.hidden, true);
@@ -148,23 +157,47 @@ test("single series exposes the named reference, cursor and dates without changi
 });
 
 test("the frame gets only drawing inputs and is replaced with the next report", () => {
-  const {channel, nodes} = preview("#" + "b".repeat(43));
+  const {channel, nodes, listeners} = preview("#" + "b".repeat(43));
   const report = {type:"canvas", title:"Route", summary:"Three stops", source:"Guide",
     program:"ctx.fillText(data.label, 10, 25)", data:{label:"Station"}};
   const update = report => channel.onmessage({data:JSON.stringify({report})});
   update(report);
-  const [,frame,caption] = nodes.chart.children;
+  const [frame] = nodes.chart.children;
   assert.equal(frame.sandbox, "allow-scripts");
   assert.equal(frame.referrerPolicy, "no-referrer");
   const sent = [];
   frame.contentWindow = {postMessage: value => sent.push(value)};
   frame.onload();
   assert.deepEqual(JSON.parse(JSON.stringify(sent)), [{program:report.program, data:report.data}]);
-  assert.equal(caption.textContent, report.summary);
+  listeners.message({source:frame.contentWindow, data:"drawn"});
+  assert.equal(nodes.chart.children[2].textContent, report.summary);
   assert.deepEqual(nodes.context.children.map(n => n.textContent), [report.summary, report.source]);
   assert.equal(nodes.chart.children.length, 3);
   update({...report, title:"New route"});
+  assert.ok(nodes.chart.children.includes(frame));
+  const second = nodes.chart.children.at(-1);
+  second.contentWindow = {};
+  listeners.message({source:second.contentWindow, data:"failed"});
+  assert.ok(nodes.chart.children.includes(frame));
+  const retry = nodes.chart.children.at(-1);
+  retry.contentWindow = {};
+  listeners.message({source:second.contentWindow, data:"drawn"});
+  assert.ok(nodes.chart.children.includes(frame));
+  listeners.message({source:retry.contentWindow, data:"drawn"});
   assert.ok(!nodes.chart.children.includes(frame));
+  assert.equal(nodes.progress.hidden, true);
+  update({...report, title:"Unavailable"});
+  for (let i = 0; i < 2; ++i) {
+    const failed = nodes.chart.children.at(-1);
+    failed.contentWindow = {};
+    listeners.message({source:failed.contentWindow, data:"failed"});
+  }
+  assert.ok(nodes.chart.children.includes(retry));
+  assert.equal(nodes.progress.className, "error");
+  listeners.message({source:retry.contentWindow, data:"failed"});
+  assert.equal(nodes.chart.children.length, 2);
+  assert.equal(nodes.chart.children[1].textContent, report.summary);
+  assert.equal(nodes.chart.children[1].className, "summary");
   channel.onclose({code:4003});
   assert.equal(nodes.chart.children.length,0);
 });

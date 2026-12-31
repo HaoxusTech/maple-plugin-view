@@ -1,1 +1,6 @@
-{"name":"maple-view","version":"1.0.0","description":"Prepare read-only charts and exact data tables for Maple View."}
+{
+  "name": "maple-view",
+  "version": "1.0.0",
+  "description": "Explain ideas with diagrams and interactive illustrations. Compare numbers and stock trends in charts. Maple-Syrup adds access to dated portfolio reports.",
+  "skills": "./skills/"
+}
