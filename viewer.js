@@ -3,12 +3,12 @@ import { z } from "zod";
 import { createView } from "./server.js";
 import { pathToFileURL } from "node:url";
 
-const label = z.string().trim().min(1).max(160);
+const label = z.string().trim().min(1);
 const report = z
   .strictObject({
     title: label,
     source: label,
-    unit: label.max(30),
+    unit: label,
     type: z.enum(["bar", "line", "pie"]),
     rows: z
       .array(z.tuple([label, z.number().min(-1e14).max(1e14)]))

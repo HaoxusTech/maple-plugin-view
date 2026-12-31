@@ -36,14 +36,13 @@ to serialize label/value pairs without silently rounding decimal strings.
 ## Design each view for this question
 
 1. **Lead with the insight.** Make the main takeaway visually dominant.
-2. **Show more, write less.** Use at most three visible text rows per
-   meaningful visualization. Remove repetition before adding graphics.
+2. **Show more, write less.** Aim for about three text rows per
+   visualization. Use more when they make the answer clearer.
 3. **Use space deliberately.** Avoid wasted space and decoration.
 4. **Integrate labels.** Place values beside the marks they explain.
 
-Count the title, labels, numbers and wrapped lines at phone and desktop
-widths. Aligned labels share a row. One chart counts once regardless of
-its marks. Decoration and number cards count zero.
+Check readability at phone and desktop widths. Keep useful labels,
+units and context. Never shrink text or add filler to meet a row count.
 
 ### Slack rendering
 
@@ -79,14 +78,15 @@ script or depend on the DOM, network or secrets. Supply a complete replacement
 when the question changes. Keep implementation details out of the reply.
 
 Pipe the complete JSON request to `python3 -I /opt/maple/maple/board_data.py`
-in the sandbox. Give the script a function body, without a wrapper, up to
-12,000 characters. Keep title and summary within 160 characters each and
-source within 120. Use separate JSON data for facts and labels. For example,
+in the sandbox. Supply a function body without a wrapper. Choose the wording
+and layout that make the point clear. Prefer concise captions. Publish the
+first working drawing without a style review or another generation pass.
+Use separate JSON data for facts and labels. For example,
 a drawing can use `ctx.fillText(data.caption, 12, 28)`. Return the short
 `{"subject":"canvas","prepared":"…"}` receipt unchanged to Maple along
 with the takeaway. Only Maple publishes via view_render. Never tell the
 person a prepared drawing is already visible.
-On rejection correct the indicated field and retry. Keep an independently
+If preparation or rendering fails, correct the cause and retry. Keep an independently
 useful text summary when rendering is unavailable.
 
 For a single series in view_render use subject custom, chart_type trend,

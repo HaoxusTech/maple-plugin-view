@@ -18,21 +18,46 @@ ul {
   margin: 0;
 }
 #progress {
+  position: fixed;
+  z-index: 3;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(20px, env(safe-area-inset-bottom));
+  width: max-content;
+  min-width: min(208px, 90vw);
+  max-width: min(90vw, 420px);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  text-align: center;
+  padding: 10px 18px 14px;
+  color: #edfaff;
+  background: #102434dc;
+  backdrop-filter: blur(12px);
+  border: 1px solid #a2dae44a;
+  border-radius: 12px;
+  box-shadow: 0 6px 22px #00132033;
+  font-size: 14px;
+  overflow: hidden;
+}
+#progress::after {
+  content: "";
+  display: block;
   position: absolute;
-  top: 17px;
-  right: 48px;
-  width: 16px;
-  height: 16px;
-  border: 2px solid #dce2f6;
-  border-top-color: #4553d4;
-  border-radius: 50%;
-  animation: appear 0.15s 0.25s backwards, spin 0.9s linear infinite;
+  bottom: 4px;
+  height: 3px;
+  width: 44%;
+  left: 28%;
+  background: linear-gradient(90deg, transparent, #67ffda, transparent);
+  animation: sweep 1.5s ease-in-out infinite alternate;
 }
-@keyframes appear { from { opacity: 0; } }
-@keyframes spin { to { transform: rotate(1turn); } }
+@keyframes sweep { from { transform: translateX(-65%); } to { transform: translateX(65%); } }
 @media (prefers-reduced-motion: reduce) {
-  #progress { animation: appear 0s 0.25s backwards; }
+  #progress::after { animation: none; }
 }
+#progress.error { padding-bottom: 10px; }
+#progress.error::after { display: none; }
+#chart { position: relative; }
+#chart iframe.preparing { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; }
 #details {
   position: absolute;
   top: 6px;
@@ -257,12 +282,12 @@ li {
 @media (max-width: 410px) { .paths text { font-size: 19px; } }
 
 #chart iframe[data-state="drawn"] + .summary { display: none; }
-#chart iframe[data-state="failed"] { height: 4em; }
+
 #chart .summary {
   margin: 8px 0 12px;
   padding: 10px 12px;
   border-left: 3px solid #55e9cf;
-  background: linear-gradient(100deg, #55e9cf12, transparent);
+  background: linear-gradient(100deg, #113033, #07121f);
   color: #e3eef6;
   font-size: 16px;
   line-height: 1.45;
@@ -312,7 +337,7 @@ main:has(.paths, #chart iframe) #landscape {
   max-width: 76%;
   line-height: 1.14;
 }
-.heading, .series-key, .reading { text-shadow: 0 1px 6px #07121f, 0 0 14px #07121f; }
+:root:has(.paths, #chart iframe) :is(.heading, .series-key, .reading) { text-shadow: 0 1px 6px #07121f, 0 0 14px #07121f; }
 .series-key { gap: 14px 26px; margin-top: 16px; }
 .series-key .distance { order: -1; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .distance strong { color: #f4f8fd; font-size: clamp(30px,7vw,45px); line-height: 1; letter-spacing: -.045em; }
